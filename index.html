@@ -148,6 +148,10 @@
       { id: "becoming-ophilia", title: "Becoming Ophilia", subtitle: "Storyboard", type: "strip", slots: 9 }
     ];
 
+    const LEGACY_BOARD_ALIAS = {
+      "becoming-board": "becoming-kayla"
+    };
+
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
@@ -294,39 +298,12 @@
           const nextMap = {};
           snapshot.docs.forEach((docSnap) => {
             const data = docSnap.data();
-            if (data.boardId && typeof data.slot === "number" && data.url) {
-              const key = `${data.boardId}_${data.slot}`;
+            const normalizedBoardId = LEGACY_BOARD_ALIAS[data.boardId] || data.boardId;
+            if (normalizedBoardId && typeof data.slot === "number" && data.url) {
+              const key = `${normalizedBoardId}_${data.slot}`;
               const prev = nextMap[key];
               const prevTime = prev?.createdAt?.toMillis?.() || 0;
               const curTime = data.createdAt?.toMillis?.() || 0;
               if (!prev || curTime >= prevTime) {
-                nextMap[key] = { id: docSnap.id, ...data };
+                nextMap[key] = { id: docSnap.id, ...data, boardId: normalizedBoardId };
               }
-            }
-          });
-          framesBySlot = nextMap;
-          renderBoards();
-          setSyncStatus("Synced");
-        },
-        (err) => {
-          console.error(err);
-          setSyncStatus("Sync Error");
-        }
-      );
-    }
-
-    // Upload & Lightbox events
-    choosePhotoBtn.addEventListener("click", () => fileInput.click());
-    modalClose.addEventListener("click", closeUploadModal);
-    modalCancel.addEventListener("click", closeUploadModal);
-    lightboxClose.addEventListener("click", closeLightbox);
-    lightbox.addEventListener("click", (e) => {
-      if (e.target === lightbox) closeLightbox();
-    });
-
-    lightboxDeleteBtn.addEventListener("click", async () => {
-      if (!activeLightboxFrame) return;
-
-      if (!confirmDeletePending) {
-        confirmDeletePending = true;
-        lightboxDeleteBtn.textContent = "Are
