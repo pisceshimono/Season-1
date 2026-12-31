@@ -364,4 +364,55 @@
         img.src = res.previewUrl;
         img.classList.remove('hidden');
         document.getElementById('upload-preview-placeholder').classList.add('hidden');
-        document.getElementById('upload-save-btn').
+        document.getElementById('upload-save-btn').disabled = false;
+      } catch (err) {
+        console.error('Compression error:', err);
+      }
+    });
+
+    document.getElementById('upload-save-btn').addEventListener('click', async () => {
+      if (!activeTarget || !stagedBlob) return;
+      const { boardId, cellIndex, reopenBoard } = activeTarget;
+      const note = document.getElementById('upload-note-input').value.trim();
+      const saveBtn = document.getElementById('upload-save-btn');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Uploading...';
+
+      try {
+        const filePath = `season1/${boardId}/cell_${cellIndex}/${Date.now()}.jpg`;
+        const fileRef = ref(storage, filePath);
+        await uploadBytes(fileRef, stagedBlob);
+        const url = await getDownloadURL(fileRef);
+
+        await addDoc(collection(db, 'season1_frames'), {
+          boardId,
+          cellIndex,
+          url,
+          note,
+          origW: stagedMeta.width,
+          origH: stagedMeta.height,
+          timestamp: new Date().toISOString(),
+        });
+
+        closeUploadModal();
+        if (reopenBoard) openBecomingBoard(boardId, cellIndex, true);
+      } catch (err) {
+        console.error('Upload failed:', err);
+        alert('Upload failed. Please check Firebase Storage & Firestore rules.');
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save';
+      }
+    });
+
+    document.getElementById('bb-close-btn').addEventListener('click', closeBecomingBoard);
+    document.getElementById('bb-add-btn').addEventListener('click', () => {
+      if (activeTarget) openUploadModal(activeTarget.boardId, activeTarget.cellIndex, true);
+    });
+    document.getElementById('lightbox-close-btn').addEventListener('click', closeLightbox);
+    document.getElementById('lightbox-modal').addEventListener('click', (e) => { if (e.target.id === 'lightbox-modal') closeLightbox(); });
+
+    renderBoards();
+    subscribeToCloud();
+  </script>
+</body>
+</html>
