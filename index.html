@@ -354,7 +354,7 @@
 
     let state = createEmptyState();
     let unsubscribeFrames = null;
-    let activeTarget = null; // { boardId, cellIndex, reopenBoard }
+    let activeTarget = null;
     let activeLightboxFrame = null;
     let stagedDataUrl = null;
 
@@ -377,6 +377,11 @@
 
     function setSyncStatus(text) {
       if (syncStatus) syncStatus.textContent = text;
+    }
+
+    function isAuthorizedUser(user) {
+      const email = user?.email?.trim().toLowerCase();
+      return Boolean(email && ALLOWED_EMAILS.has(email));
     }
 
     function compressImage(file, maxDim = 1200, quality = 0.82) {
@@ -599,7 +604,10 @@
     document.getElementById("upload-save-btn").addEventListener("click", async () => {
       if (!activeTarget || !stagedDataUrl) return;
       const user = auth.currentUser;
-      if (!user || !ALLOWED_EMAILS.has(user.email?.toLowerCase())) return;
+      if (!isAuthorizedUser(user)) {
+        alert("Access restricted to authorized accounts.");
+        return;
+      }
 
       const { boardId, cellIndex, reopenBoard } = activeTarget;
       const note = document.getElementById("upload-note-input").value.trim();
@@ -621,7 +629,7 @@
           url,
           storagePath,
           note,
-          author: user.email,
+          author: user.email.toLowerCase(),
           timestamp: new Date().toISOString()
         });
 
@@ -754,6 +762,11 @@
 
     document.getElementById("lightbox-confirm-delete-btn").addEventListener("click", async () => {
       if (!activeLightboxFrame || !activeLightboxFrame.id) return;
+      if (!isAuthorizedUser(auth.currentUser)) {
+        alert("Access restricted to authorized accounts.");
+        return;
+      }
+
       const confirmBtn = document.getElementById("lightbox-confirm-delete-btn");
       confirmBtn.disabled = true;
 
@@ -794,9 +807,24 @@
     });
 
     document.getElementById("confirm-ok-btn").addEventListener("click", async () => {
+      if (!isAuthorizedUser(auth.currentUser)) {
+        alert("Access restricted to authorized accounts.");
+        return;
+      }
+
       try {
         const snap = await getDocs(collection(db, COLLECTION_NAME));
-        await Promise.all(snap.docs.map((d) => deleteDoc(doc(db, COLLECTION_NAME, d.id))));
+        await Promise.all(
+          snap.docs.map(async (d) => {
+            const storagePath = d.data()?.storagePath;
+            await deleteDoc(doc(db, COLLECTION_NAME, d.id));
+            if (storagePath) {
+              try {
+                await deleteObject(ref(storage, storagePath));
+              } catch (_) {}
+            }
+          })
+        );
       } catch (err) {
         console.error("Reset error:", err);
       }
@@ -846,8 +874,7 @@
     });
 
     onAuthStateChanged(auth, async (user) => {
-      const email = user?.email?.toLowerCase();
-      if (!user || !ALLOWED_EMAILS.has(email)) {
+      if (!user || !isAuthorizedUser(user)) {
         if (unsubscribeFrames) {
           unsubscribeFrames();
           unsubscribeFrames = null;
