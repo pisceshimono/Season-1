@@ -4,306 +4,723 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Season 1</title>
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
   <style>
+    /* Base gallery aesthetic */
     body {
       background-color: #FAFAFA;
       color: #171717;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       -webkit-font-smoothing: antialiased;
     }
+
+    /* Strictly square cells with zero border-radius */
     .grid-cell {
       aspect-ratio: 1 / 1;
       border-radius: 0px;
     }
-    .minimal-scroll::-webkit-scrollbar { height: 5px; }
-    .minimal-scroll::-webkit-scrollbar-track { background: transparent; }
-    .minimal-scroll::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.16); }
+
+    /* Subtle horizontal scrollbar for mobile board container & storyboard */
+    .minimal-scroll::-webkit-scrollbar {
+      height: 5px;
+    }
+    .minimal-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .minimal-scroll::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.16);
+    }
+    .minimal-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(0, 0, 0, 0.32);
+    }
+
+    /* Fast fade-in for overlays */
+    .fade-in {
+      animation: fadeIn 0.16s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.985); }
+      to { opacity: 1; transform: scale(1); }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col selection:bg-neutral-900 selection:text-white">
 
-  <!-- Google Auth Gate -->
-  <div id="auth-gate" class="fixed inset-0 z-[9999] bg-[#FAFAFA] flex flex-col items-center justify-center gap-5 px-6 text-center">
-    <div>
-      <h1 class="text-lg font-semibold tracking-tight text-neutral-900">Season 1</h1>
-      <p class="text-xs text-neutral-500 mt-1">Private vision &amp; storyboard space</p>
-    </div>
-    <button id="google-login-btn" type="button" class="px-6 py-2.5 border border-neutral-900 bg-white text-neutral-900 text-sm font-medium hover:bg-neutral-900 hover:text-white transition-colors cursor-pointer">
-      Sign in with Google
-    </button>
-    <p id="auth-error" class="text-xs text-red-700 min-h-[1rem] max-w-xs"></p>
-  </div>
-
-  <!-- Header -->
+  <!-- Minimal Compact Header -->
   <header class="w-full px-4 sm:px-6 pt-5 pb-3 flex items-baseline justify-between border-b border-neutral-200/70 bg-[#FAFAFA] sticky top-0 z-20">
     <div class="flex items-baseline gap-2.5">
       <h1 class="text-sm font-semibold tracking-tight text-neutral-900">Season 1</h1>
       <p class="text-[11px] font-normal text-neutral-500">Let’s experiment!</p>
     </div>
-    <div class="flex items-center gap-4">
-      <span id="sync-status" class="text-[10px] uppercase tracking-widest text-neutral-400">Connecting...</span>
-      <button id="google-logout-btn" type="button" class="hidden text-[10px] uppercase tracking-widest text-neutral-500 hover:text-neutral-900 underline underline-offset-4 cursor-pointer">
-        Sign out
-      </button>
-    </div>
+    <button
+      id="reset-btn"
+      type="button"
+      class="text-[10px] uppercase tracking-widest text-neutral-400 hover:text-neutral-900 transition-colors cursor-pointer"
+      title="Clear all locally saved photos"
+    >
+      Reset
+    </button>
   </header>
 
-  <!-- Main Content -->
+  <!-- Main Workspace: 3 Vertical 3x3 Grids Stacked Top-to-Bottom -->
   <main class="flex-1 w-full flex flex-col items-center px-3 sm:px-6 py-5 sm:py-8">
     <div class="w-full max-w-[540px]">
-      <div id="boards-container" class="flex flex-col gap-8 sm:gap-10 w-full"></div>
+      <!-- Vertically stacked boards for mobile-friendly viewing -->
+      <div
+        id="boards-container"
+        class="flex flex-col gap-8 sm:gap-10 w-full"
+      >
+        <!-- Boards rendered dynamically via JS -->
+      </div>
     </div>
   </main>
 
+  <!-- Hidden File Input -->
   <input id="file-input" type="file" accept="image/*" class="hidden" />
 
-  <!-- Action / Upload Modal -->
-  <div id="upload-modal" class="fixed inset-0 z-50 hidden bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4">
-    <div class="bg-white border border-neutral-200 w-full max-w-sm p-5 flex flex-col gap-4">
-      <div class="flex items-center justify-between">
-        <h2 id="modal-title" class="text-xs font-semibold uppercase tracking-widest text-neutral-900">Add Frame</h2>
-        <button id="modal-close" type="button" class="text-xs text-neutral-400 hover:text-neutral-900 cursor-pointer">Close</button>
+  <!-- =========================================================
+       ACTION MODAL (Exactly 2 buttons: Upload / Becoming Board)
+       ========================================================= -->
+  <div id="action-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/45 backdrop-blur-[2px]">
+    <div class="w-full max-w-[260px] bg-white border border-neutral-200 shadow-xl p-4 fade-in">
+      <div class="flex items-center justify-between mb-3">
+        <span id="action-modal-label" class="text-[10px] font-medium uppercase tracking-widest text-neutral-500"></span>
+        <button id="action-close-btn" type="button" class="text-neutral-400 hover:text-neutral-900 text-base leading-none cursor-pointer" aria-label="Close">&times;</button>
       </div>
-      <div class="flex flex-col gap-3">
-        <button id="choose-photo-btn" type="button" class="w-full py-2.5 border border-neutral-300 text-xs text-neutral-700 hover:border-neutral-900 transition-colors cursor-pointer">
-          Choose Image
+      <div class="flex flex-col gap-2">
+        <button
+          id="action-upload-btn"
+          type="button"
+          class="w-full py-2.5 bg-neutral-900 text-white text-xs font-medium tracking-wide hover:bg-neutral-800 transition-colors cursor-pointer"
+        >
+          Upload
         </button>
-        <img id="preview-img" class="hidden w-full max-h-48 object-cover border border-neutral-200" alt="Preview" />
-        <input id="note-input" type="text" placeholder="Short note (optional)" class="w-full px-3 py-2 border border-neutral-200 text-xs focus:outline-none focus:border-neutral-900" />
+        <button
+          id="action-board-btn"
+          type="button"
+          class="w-full py-2.5 bg-white text-neutral-900 border border-neutral-300 text-xs font-medium tracking-wide hover:bg-neutral-100 transition-colors cursor-pointer"
+        >
+          Becoming Board
+        </button>
       </div>
-      <div class="flex justify-end gap-2 pt-1">
-        <button id="modal-cancel" type="button" class="px-4 py-2 text-xs text-neutral-500 hover:text-neutral-900 cursor-pointer">Cancel</button>
-        <button id="modal-save" type="button" class="px-4 py-2 bg-neutral-900 text-white text-xs hover:bg-neutral-700 transition-colors cursor-pointer disabled:opacity-40">
+    </div>
+  </div>
+
+  <!-- =========================================================
+       UPLOAD MODAL (Image Picker + Optional Short Note)
+       ========================================================= -->
+  <div id="upload-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]">
+    <div class="w-full max-w-sm bg-white border border-neutral-200 shadow-2xl p-5 fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h2 id="upload-modal-title" class="text-xs font-semibold uppercase tracking-widest text-neutral-900">Upload</h2>
+        <button id="upload-close-btn" type="button" class="text-neutral-400 hover:text-neutral-900 text-lg leading-none cursor-pointer" aria-label="Close">&times;</button>
+      </div>
+
+      <!-- Preview Box -->
+      <div
+        id="upload-preview-box"
+        class="w-full aspect-square bg-neutral-100 border border-dashed border-neutral-300 flex flex-col items-center justify-center overflow-hidden cursor-pointer hover:border-neutral-500 transition-colors"
+      >
+        <img id="upload-preview-img" src="" alt="Selected preview" class="w-full h-full object-cover hidden" />
+        <div id="upload-preview-placeholder" class="text-center p-4 select-none">
+          <span class="block text-2xl font-light text-neutral-400 mb-1">+</span>
+          <span class="text-[11px] text-neutral-500">Tap to choose a photo</span>
+        </div>
+      </div>
+
+      <!-- Optional Short Note -->
+      <div class="mt-3.5">
+        <textarea
+          id="upload-note-input"
+          rows="2"
+          placeholder="Optional short note..."
+          class="w-full border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-neutral-900 resize-none"
+        ></textarea>
+      </div>
+
+      <!-- Actions -->
+      <div class="flex items-center justify-end gap-2 mt-4">
+        <button
+          id="upload-cancel-btn"
+          type="button"
+          class="px-3.5 py-2 text-xs text-neutral-500 hover:text-neutral-900 transition-colors cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          id="upload-save-btn"
+          type="button"
+          disabled
+          class="px-4 py-2 bg-neutral-900 text-white text-xs font-medium hover:bg-neutral-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+        >
           Save
         </button>
       </div>
     </div>
   </div>
 
-  <!-- Lightbox Modal -->
-  <div id="lightbox" class="fixed inset-0 z-50 hidden bg-black/90 flex items-center justify-center p-4">
-    <button id="lightbox-close" type="button" class="absolute top-5 right-6 text-white/70 hover:text-white text-xs uppercase tracking-widest cursor-pointer">Close</button>
-    <div class="max-w-3xl w-full flex flex-col items-center gap-3">
-      <img id="lightbox-img" class="max-h-[75vh] w-auto object-contain" alt="Full frame" />
-      <div class="text-center text-white/80 text-xs flex flex-col gap-1">
-        <p id="lightbox-note" class="text-white"></p>
-        <p id="lightbox-meta" class="text-[11px] text-white/50"></p>
+  <!-- =========================================================
+       BECOMING BOARD (Disney-style Pure-Image Horizontal Storyboard)
+       ========================================================= -->
+  <div id="becoming-board-modal" class="fixed inset-0 z-40 hidden flex-col bg-[#F4F3EF]">
+    <!-- Minimal Top Bar -->
+    <div class="w-full px-4 sm:px-6 py-3.5 flex items-center justify-between border-b border-neutral-200 bg-[#F4F3EF]/95">
+      <div class="flex items-center gap-3">
+        <button
+          id="bb-close-btn"
+          type="button"
+          class="text-xs font-medium text-neutral-600 hover:text-neutral-900 transition-colors cursor-pointer"
+        >
+          &larr; Back
+        </button>
+        <span class="text-neutral-300">|</span>
+        <span id="bb-title" class="text-[11px] font-medium uppercase tracking-widest text-neutral-800"></span>
       </div>
-      <div id="lightbox-actions" class="hidden flex items-center gap-3 pt-1">
-        <button id="lightbox-delete-btn" type="button" class="px-4 py-1.5 border border-red-400/70 text-red-300 text-xs uppercase tracking-widest hover:bg-red-500 hover:text-white hover:border-red-500 transition-colors cursor-pointer">
-          Delete
+      <button
+        id="bb-add-btn"
+        type="button"
+        class="text-[11px] font-medium text-neutral-900 border border-neutral-300 bg-white px-3 py-1 hover:bg-neutral-900 hover:text-white hover:border-neutral-900 transition-colors cursor-pointer"
+      >
+        + Upload
+      </button>
+    </div>
+
+    <!-- Pure Horizontal Image Track (No text descriptions or reserved caption space) -->
+    <div class="relative flex-1 flex items-center overflow-hidden">
+      <div
+        id="bb-track"
+        class="minimal-scroll w-full h-full flex items-center gap-4 sm:gap-6 px-6 sm:px-14 overflow-x-auto overflow-y-hidden"
+      >
+        <!-- Pure images injected left-to-right (earliest -> latest) -->
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       LIGHTBOX (Larger Photo + Single Short Text Paragraph Note)
+       ========================================================= -->
+  <div id="lightbox-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 sm:p-8 bg-black/88 backdrop-blur-[2px]">
+    <button
+      id="lightbox-close-btn"
+      type="button"
+      class="absolute top-4 right-5 text-white/75 hover:text-white text-2xl font-light cursor-pointer z-10"
+      aria-label="Close lightbox"
+    >
+      &times;
+    </button>
+
+    <div class="w-full max-w-3xl max-h-full flex flex-col items-center fade-in">
+      <img
+        id="lightbox-img"
+        src=""
+        alt="Storyboard frame"
+        class="max-h-[76vh] w-auto max-w-full object-contain bg-neutral-900 shadow-2xl"
+      />
+      <p
+        id="lightbox-date"
+        class="mt-3 text-[11px] font-normal tracking-widest text-white/55 uppercase"
+      ></p>
+      <p
+        id="lightbox-note"
+        class="mt-2 max-w-xl text-center text-xs sm:text-sm font-light text-white/90 leading-relaxed"
+      ></p>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       CUSTOM CONFIRM MODAL (For Reset)
+       ========================================================= -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/45 backdrop-blur-[2px]">
+    <div class="w-full max-w-xs bg-white border border-neutral-200 shadow-xl p-5 fade-in">
+      <h3 class="text-xs font-semibold uppercase tracking-widest text-neutral-900">Clear all photos?</h3>
+      <p class="text-xs text-neutral-500 mt-2 leading-relaxed">
+        This removes all locally saved images and notes from Season 1.
+      </p>
+      <div class="flex items-center justify-end gap-2 mt-5">
+        <button id="confirm-cancel-btn" type="button" class="px-3 py-1.5 text-xs text-neutral-500 hover:text-neutral-900 cursor-pointer">
+          Cancel
+        </button>
+        <button id="confirm-ok-btn" type="button" class="px-3.5 py-1.5 bg-neutral-900 text-white text-xs font-medium hover:bg-red-700 transition-colors cursor-pointer">
+          Clear
         </button>
       </div>
     </div>
   </div>
 
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import {
-      getAuth,
-      GoogleAuthProvider,
-      signInWithPopup,
-      signInWithRedirect,
-      getRedirectResult,
-      signOut,
-      onAuthStateChanged
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import {
-      getFirestore,
-      collection,
-      addDoc,
-      doc,
-      deleteDoc,
-      onSnapshot,
-      serverTimestamp
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-    import {
-      getStorage,
-      ref,
-      uploadBytes,
-      getDownloadURL,
-      deleteObject
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
-
-    const firebaseConfig = {
-      apiKey: "AIzaSyCU5dtrgTTSbhpzv577COjMWSkcwE7wJ3s",
-      authDomain: "vision-board-8076b.firebaseapp.com",
-      projectId: "vision-board-8076b",
-      storageBucket: "vision-board-8076b.firebasestorage.app",
-      messagingSenderId: "90078899944",
-      appId: "1:90078899944:web:67fffe257703e1231fe35d"
-    };
-
-    const ALLOWED_EMAILS = new Set([
-      "janice.y.lan@gmail.com",
-      "animationkayla@gmail.com"
-    ]);
-
+  <script>
+    /**
+     * Season 1 - Minimalist Photo-First Vision Board & Becoming Board
+     * Storage: IndexedDB (persists image blobs/data URLs and notes locally)
+     */
     const BOARDS = [
-      { id: "becoming-kayla", title: "Becoming Kayla", subtitle: "Storyboard", type: "strip", slots: 9 },
-      { id: "becoming-ophilia", title: "Becoming Ophilia", subtitle: "Storyboard", type: "strip", slots: 9 }
+      { id: 'scavenger-hunt', title: 'Scavenger Hunt' },
+      { id: 'becoming-kayla', title: 'Becoming Kayla' },
+      { id: 'becoming-ophilia', title: 'Becoming Ophilia' },
     ];
 
-    const LEGACY_BOARD_ALIAS = {
-      "becoming-board": "becoming-kayla"
-    };
+    const CELLS_PER_BOARD = 9;
+    const DB_NAME = 'Season1VisionBoardDB';
+    const DB_VERSION = 1;
+    const STORE_NAME = 'season1Store';
+    const STATE_KEY = 'season1_state_v1';
 
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getFirestore(app);
-    const storage = getStorage(app);
-    const provider = new GoogleAuthProvider();
+    let state = createEmptyState();
+    let db = null;
 
-    const authGate = document.getElementById("auth-gate");
-    const authError = document.getElementById("auth-error");
-    const loginBtn = document.getElementById("google-login-btn");
-    const logoutBtn = document.getElementById("google-logout-btn");
-    const syncStatus = document.getElementById("sync-status");
-    const boardsContainer = document.getElementById("boards-container");
+    // Active interaction targets
+    let activeTarget = null; // { boardId, cellIndex, reopenBoard }
+    let stagedDataUrl = null;
 
-    const fileInput = document.getElementById("file-input");
-    const uploadModal = document.getElementById("upload-modal");
-    const modalTitle = document.getElementById("modal-title");
-    const modalClose = document.getElementById("modal-close");
-    const modalCancel = document.getElementById("modal-cancel");
-    const modalSave = document.getElementById("modal-save");
-    const choosePhotoBtn = document.getElementById("choose-photo-btn");
-    const previewImg = document.getElementById("preview-img");
-    const noteInput = document.getElementById("note-input");
-
-    const lightbox = document.getElementById("lightbox");
-    const lightboxClose = document.getElementById("lightbox-close");
-    const lightboxImg = document.getElementById("lightbox-img");
-    const lightboxNote = document.getElementById("lightbox-note");
-    const lightboxMeta = document.getElementById("lightbox-meta");
-    const lightboxActions = document.getElementById("lightbox-actions");
-    const lightboxDeleteBtn = document.getElementById("lightbox-delete-btn");
-
-    let unsubscribeFrames = null;
-    let activeBoardId = null;
-    let activeSlot = null;
-    let selectedFile = null;
-    let framesBySlot = {};
-    let activeLightboxFrame = null;
-    let confirmDeletePending = false;
-
-    function setSyncStatus(text) {
-      if (syncStatus) syncStatus.textContent = text;
-    }
-
-    function resetDeleteButton() {
-      confirmDeletePending = false;
-      lightboxDeleteBtn.disabled = false;
-      lightboxDeleteBtn.textContent = "Delete";
-    }
-
-    function closeLightbox() {
-      lightbox.classList.add("hidden");
-      activeLightboxFrame = null;
-      lightboxActions.classList.add("hidden");
-      resetDeleteButton();
-    }
-
-    function openUploadModal(boardId, slotIndex) {
-      activeBoardId = boardId;
-      activeSlot = slotIndex;
-      selectedFile = null;
-      previewImg.src = "";
-      previewImg.classList.add("hidden");
-      noteInput.value = "";
-      modalTitle.textContent = `Frame ${slotIndex + 1}`;
-      uploadModal.classList.remove("hidden");
-    }
-
-    function closeUploadModal() {
-      uploadModal.classList.add("hidden");
-      activeBoardId = null;
-      activeSlot = null;
-      selectedFile = null;
-      fileInput.value = "";
-    }
-
-    function openLightbox(frame) {
-      activeLightboxFrame = frame;
-      resetDeleteButton();
-      lightboxImg.src = frame.url;
-      lightboxNote.textContent = frame.note || "";
-      const dateStr = frame.createdAt?.toDate
-        ? frame.createdAt.toDate().toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })
-        : "";
-      const sizeStr = frame.width && frame.height ? `${frame.width} × ${frame.height}` : "";
-      lightboxMeta.textContent = [dateStr, sizeStr, frame.author || ""].filter(Boolean).join(" · ");
-
-      if (frame.id) {
-        lightboxActions.classList.remove("hidden");
-      } else {
-        lightboxActions.classList.add("hidden");
-      }
-      lightbox.classList.remove("hidden");
-    }
-
-    function renderBoards() {
-      boardsContainer.innerHTML = "";
-      BOARDS.forEach((board) => {
-        const section = document.createElement("section");
-        section.className = "flex flex-col gap-3";
-
-        const header = document.createElement("div");
-        header.className = "flex items-baseline justify-between";
-        header.innerHTML = `
-          <h2 class="text-xs font-semibold uppercase tracking-widest text-neutral-900">${board.title}</h2>
-          <span class="text-[10px] uppercase tracking-widest text-neutral-400">${board.subtitle}</span>
-        `;
-        section.appendChild(header);
-
-        const list = document.createElement("div");
-        list.className = "flex gap-2 overflow-x-auto pb-2 minimal-scroll";
-
-        for (let i = 0; i < board.slots; i++) {
-          const key = `${board.id}_${i}`;
-          const frame = framesBySlot[key];
-          const cell = document.createElement("button");
-          cell.type = "button";
-          cell.className = "relative flex-none w-36 h-24 bg-neutral-100 border border-neutral-200/80 overflow-hidden group cursor-pointer";
-
-          if (frame && frame.url) {
-            const img = document.createElement("img");
-            img.src = frame.url;
-            img.alt = frame.note || `Frame ${i + 1}`;
-            img.className = "w-full h-full object-cover";
-            cell.appendChild(img);
-            cell.addEventListener("click", () => openLightbox(frame));
-          } else {
-            cell.innerHTML = `<span class="text-[10px] text-neutral-300 group-hover:text-neutral-600 transition-colors">+</span>`;
-            cell.addEventListener("click", () => openUploadModal(board.id, i));
-          }
-          list.appendChild(cell);
+    function createEmptyState() {
+      const obj = {};
+      for (const b of BOARDS) {
+        obj[b.id] = {};
+        for (let i = 1; i <= CELLS_PER_BOARD; i++) {
+          obj[b.id][i] = [];
         }
+      }
+      return obj;
+    }
 
-        section.appendChild(list);
-        boardsContainer.appendChild(section);
+    /**
+     * IndexedDB helpers
+     */
+    function openDatabase() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) {
+          return reject(new Error('IndexedDB unavailable'));
+        }
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains(STORE_NAME)) {
+            database.createObjectStore(STORE_NAME);
+          }
+        };
+        req.onsuccess = (e) => resolve(e.target.result);
+        req.onerror = (e) => reject(e.target.error);
       });
     }
 
-    function subscribeToCloud() {
-      if (unsubscribeFrames) return;
-      setSyncStatus("Connecting...");
-      unsubscribeFrames = onSnapshot(
-        collection(db, "season1_frames"),
-        (snapshot) => {
-          const nextMap = {};
-          snapshot.docs.forEach((docSnap) => {
-            const data = docSnap.data();
-            const normalizedBoardId = LEGACY_BOARD_ALIAS[data.boardId] || data.boardId;
-            if (normalizedBoardId && typeof data.slot === "number" && data.url) {
-              const key = `${normalizedBoardId}_${data.slot}`;
-              const prev = nextMap[key];
-              const prevTime = prev?.createdAt?.toMillis?.() || 0;
-              const curTime = data.createdAt?.toMillis?.() || 0;
-              if (!prev || curTime >= prevTime) {
-                nextMap[key] = { id: docSnap.id, ...data, boardId: normalizedBoardId };
+    async function loadState() {
+      try {
+        db = await openDatabase();
+        const saved = await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const store = tx.objectStore(STORE_NAME);
+          const req = store.get(STATE_KEY);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        if (saved && typeof saved === 'object') {
+          const merged = createEmptyState();
+          for (const b of BOARDS) {
+            if (saved[b.id]) {
+              for (let i = 1; i <= CELLS_PER_BOARD; i++) {
+                if (Array.isArray(saved[b.id][i])) {
+                  merged[b.id][i] = saved[b.id][i];
+                }
               }
+            }
+          }
+          state = merged;
+        }
+      } catch (err) {
+        console.warn('IndexedDB unavailable, using in-memory state:', err);
+      }
+    }
+
+    async function saveState() {
+      if (!db) return;
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          const store = tx.objectStore(STORE_NAME);
+          const req = store.put(state, STATE_KEY);
+          req.onsuccess = () => resolve();
+          req.onerror = () => reject(req.error);
+        });
+      } catch (err) {
+        console.error('Failed to save to IndexedDB:', err);
+      }
+    }
+
+    /**
+     * Client-side image compression via Canvas
+     */
+    function compressImage(file, maxDim = 1200, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('File read error'));
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Image decode error'));
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              if (width > height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+
+            let dataUrl = canvas.toDataURL('image/webp', quality);
+            if (!dataUrl.startsWith('data:image/webp')) {
+              dataUrl = canvas.toDataURL('image/jpeg', quality);
+            }
+            resolve(dataUrl);
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function getBoardTitle(boardId) {
+      const board = BOARDS.find((b) => b.id === boardId);
+      return board ? board.title : '';
+    }
+
+    /**
+     * Render all 3 boards side-by-side in a single row
+     */
+    function renderBoards() {
+      const container = document.getElementById('boards-container');
+      container.innerHTML = '';
+
+      for (const board of BOARDS) {
+        const section = document.createElement('section');
+        section.className = 'flex flex-col w-full';
+
+        // Small, clean title directly above each grid (no description)
+        const heading = document.createElement('h2');
+        heading.className = 'text-[11px] font-medium tracking-wide text-neutral-600 mb-2 pl-0.5';
+        heading.textContent = board.title;
+        section.appendChild(heading);
+
+        // Minimal 2px gap 3x3 square grid
+        const grid = document.createElement('div');
+        grid.className = 'grid grid-cols-3 gap-[2px] w-full bg-transparent';
+
+        for (let i = 1; i <= CELLS_PER_BOARD; i++) {
+          const history = state[board.id][i] || [];
+          const latest = history.length > 0 ? history[history.length - 1] : null;
+
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          cell.className = 'grid-cell group relative w-full bg-neutral-200/70 overflow-hidden focus:outline-none cursor-pointer';
+          cell.setAttribute('aria-label', `${board.title} slot ${i}`);
+
+          if (!latest) {
+            // Minimal empty placeholder with subtle + icon on hover/tap
+            cell.innerHTML = `
+              <span class="absolute inset-0 flex items-center justify-center text-neutral-400 text-xl font-extralight opacity-40 group-hover:opacity-100 group-hover:text-neutral-700 transition-opacity select-none">
+                +
+              </span>
+            `;
+            cell.addEventListener('click', () => openUploadModal(board.id, i, false));
+          } else {
+            // Pure photo cover filling the square completely
+            cell.innerHTML = `
+              <img
+                src="${latest.dataUrl}"
+                alt="${board.title} slot ${i}"
+                class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+              />
+            `;
+            cell.addEventListener('click', () => openActionModal(board.id, i));
+          }
+
+          grid.appendChild(cell);
+        }
+
+        section.appendChild(grid);
+        container.appendChild(section);
+      }
+    }
+
+    /**
+     * Action Modal (Upload / Becoming Board)
+     */
+    function openActionModal(boardId, cellIndex) {
+      activeTarget = { boardId, cellIndex, reopenBoard: false };
+      document.getElementById('action-modal-label').textContent = `${getBoardTitle(boardId)} · #${cellIndex}`;
+      const modal = document.getElementById('action-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeActionModal() {
+      const modal = document.getElementById('action-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('action-close-btn').addEventListener('click', closeActionModal);
+    document.getElementById('action-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'action-modal') closeActionModal();
+    });
+
+    document.getElementById('action-upload-btn').addEventListener('click', () => {
+      if (!activeTarget) return;
+      const { boardId, cellIndex } = activeTarget;
+      closeActionModal();
+      openUploadModal(boardId, cellIndex, false);
+    });
+
+    document.getElementById('action-board-btn').addEventListener('click', () => {
+      if (!activeTarget) return;
+      const { boardId, cellIndex } = activeTarget;
+      closeActionModal();
+      openBecomingBoard(boardId, cellIndex);
+    });
+
+    /**
+     * Upload Modal
+     */
+    function openUploadModal(boardId, cellIndex, reopenBoard = false) {
+      activeTarget = { boardId, cellIndex, reopenBoard };
+      stagedDataUrl = null;
+
+      document.getElementById('upload-modal-title').textContent = `${getBoardTitle(boardId)} · #${cellIndex}`;
+      document.getElementById('upload-note-input').value = '';
+      document.getElementById('upload-preview-img').src = '';
+      document.getElementById('upload-preview-img').classList.add('hidden');
+      document.getElementById('upload-preview-placeholder').classList.remove('hidden');
+      document.getElementById('upload-save-btn').disabled = true;
+
+      const modal = document.getElementById('upload-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeUploadModal() {
+      const modal = document.getElementById('upload-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      stagedDataUrl = null;
+    }
+
+    document.getElementById('upload-close-btn').addEventListener('click', closeUploadModal);
+    document.getElementById('upload-cancel-btn').addEventListener('click', closeUploadModal);
+    document.getElementById('upload-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'upload-modal') closeUploadModal();
+    });
+
+    document.getElementById('upload-preview-box').addEventListener('click', () => {
+      document.getElementById('file-input').click();
+    });
+
+    document.getElementById('file-input').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      e.target.value = '';
+
+      try {
+        stagedDataUrl = await compressImage(file, 1200, 0.82);
+        const img = document.getElementById('upload-preview-img');
+        img.src = stagedDataUrl;
+        img.classList.remove('hidden');
+        document.getElementById('upload-preview-placeholder').classList.add('hidden');
+        document.getElementById('upload-save-btn').disabled = false;
+      } catch (err) {
+        console.error('Compression error:', err);
+      }
+    });
+
+    document.getElementById('upload-save-btn').addEventListener('click', async () => {
+      if (!activeTarget || !stagedDataUrl) return;
+      const { boardId, cellIndex, reopenBoard } = activeTarget;
+      const note = document.getElementById('upload-note-input').value.trim();
+
+      state[boardId][cellIndex].push({
+        id: 'f_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        dataUrl: stagedDataUrl,
+        note,
+        timestamp: new Date().toISOString(),
+      });
+
+      await saveState();
+      renderBoards();
+      closeUploadModal();
+
+      if (reopenBoard) {
+        openBecomingBoard(boardId, cellIndex, true);
+      }
+    });
+
+    /**
+     * Becoming Board (Disney-style Pure Horizontal Storyboard)
+     */
+    function openBecomingBoard(boardId, cellIndex, scrollToEnd = false) {
+      activeTarget = { boardId, cellIndex, reopenBoard: true };
+      const frames = state[boardId][cellIndex] || [];
+
+      document.getElementById('bb-title').textContent = `${getBoardTitle(boardId)} · #${cellIndex}`;
+
+      const track = document.getElementById('bb-track');
+      track.innerHTML = '';
+
+      frames.forEach((frame, idx) => {
+        const wrapper = document.createElement('button');
+        wrapper.type = 'button';
+        wrapper.className = 'shrink-0 focus:outline-none cursor-pointer group transition-transform duration-200 hover:scale-[1.02]';
+        wrapper.setAttribute('aria-label', `View photo ${idx + 1}`);
+
+        // Pure pinned uniform square image (crops to 1:1 regardless of original orientation)
+        wrapper.innerHTML = `
+          <div class="w-[62vw] max-w-[360px] sm:w-[44vh] sm:max-w-none aspect-square bg-white shadow-md border border-neutral-200/80 overflow-hidden">
+            <img
+              src="${frame.dataUrl}"
+              alt="Frame ${idx + 1}"
+              class="w-full h-full object-cover"
+            />
+          </div>
+        `;
+
+        wrapper.addEventListener('click', () => openLightbox(frame));
+        track.appendChild(wrapper);
+      });
+
+      const modal = document.getElementById('becoming-board-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+
+      if (scrollToEnd) {
+        setTimeout(() => {
+          track.scrollLeft = track.scrollWidth;
+        }, 50);
+      }
+    }
+
+    function closeBecomingBoard() {
+      const modal = document.getElementById('becoming-board-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.body.style.overflow = '';
+    }
+
+    document.getElementById('bb-close-btn').addEventListener('click', closeBecomingBoard);
+    document.getElementById('bb-add-btn').addEventListener('click', () => {
+      if (!activeTarget) return;
+      openUploadModal(activeTarget.boardId, activeTarget.cellIndex, true);
+    });
+
+    /**
+     * Lightbox (Enlarged Photo + Formatted Upload Date + Single Short Text Paragraph Note)
+     */
+    function formatUploadDate(isoString) {
+      if (!isoString) return '';
+      const date = new Date(isoString);
+      if (isNaN(date.getTime())) return '';
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}/${month}/${day}`;
+    }
+
+    function openLightbox(frame) {
+      document.getElementById('lightbox-img').src = frame.dataUrl;
+
+      const dateEl = document.getElementById('lightbox-date');
+      const formattedDate = formatUploadDate(frame.timestamp);
+      if (formattedDate) {
+        dateEl.textContent = formattedDate;
+        dateEl.classList.remove('hidden');
+      } else {
+        dateEl.textContent = '';
+        dateEl.classList.add('hidden');
+      }
+
+      const noteEl = document.getElementById('lightbox-note');
+      if (frame.note) {
+        noteEl.textContent = frame.note;
+        noteEl.classList.remove('hidden');
+      } else {
+        noteEl.textContent = '';
+        noteEl.classList.add('hidden');
+      }
+
+      const modal = document.getElementById('lightbox-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeLightbox() {
+      const modal = document.getElementById('lightbox-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('lightbox-close-btn').addEventListener('click', closeLightbox);
+    document.getElementById('lightbox-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'lightbox-modal') closeLightbox();
+    });
+
+    /**
+     * Reset Confirmation
+     */
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    });
+
+    document.getElementById('confirm-cancel-btn').addEventListener('click', () => {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    });
+
+    document.getElementById('confirm-ok-btn').addEventListener('click', async () => {
+      state = createEmptyState();
+      await saveState();
+      renderBoards();
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      closeBecomingBoard();
+    });
+
+    /**
+     * Escape key closes topmost modal
+     */
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (!document.getElementById('lightbox-modal').classList.contains('hidden')) {
+        closeLightbox();
+      } else if (!document.getElementById('upload-modal').classList.contains('hidden')) {
+        closeUploadModal();
+      } else if (!document.getElementById('action-modal').classList.contains('hidden')) {
+        closeActionModal();
+      } else if (!document.getElementById('confirm-modal').classList.contains('hidden')) {
+        document.getElementById('confirm-modal').classList.add('hidden');
+        document.getElementById('confirm-modal').classList.remove('flex');
+      } else if (!document.getElementById('becoming-board-modal').classList.contains('hidden')) {
+        closeBecomingBoard();
+      }
+    });
+
+    // Boot
+    (async function init() {
+      await loadState();
+      renderBoards();
+    })();
+  </script>
+</body>
+</html>
