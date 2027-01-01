@@ -230,6 +230,22 @@
         id="lightbox-note"
         class="mt-2 max-w-xl text-center text-xs sm:text-sm font-light text-white/90 leading-relaxed"
       ></p>
+      <div class="mt-4 flex items-center gap-2">
+        <button
+          id="lightbox-delete-btn"
+          type="button"
+          class="px-3.5 py-1.5 text-xs font-medium text-white/80 border border-white/30 hover:text-white hover:border-white transition-colors cursor-pointer"
+        >
+          delete
+        </button>
+        <button
+          id="lightbox-confirm-delete-btn"
+          type="button"
+          class="hidden px-3.5 py-1.5 text-xs font-medium bg-red-700 text-white hover:bg-red-600 transition-colors cursor-pointer"
+        >
+          are you sure?
+        </button>
+      </div>
     </div>
   </div>
 
@@ -255,8 +271,8 @@
 
   <script>
     /**
-     * Season 1 - Minimalist Photo-First Vision Board & Becoming Board
-     * Storage: IndexedDB (persists image blobs/data URLs and notes locally)
+- Season 1 - Minimalist Photo-First Vision Board & Becoming Board
+- Storage: IndexedDB (persists image blobs/data URLs and notes locally)
      */
     const BOARDS = [
       { id: 'scavenger-hunt', title: 'Scavenger Hunt' },
@@ -275,6 +291,7 @@
 
     // Active interaction targets
     let activeTarget = null; // { boardId, cellIndex, reopenBoard }
+    let activeLightboxFrameId = null;
     let stagedDataUrl = null;
 
     function createEmptyState() {
@@ -289,7 +306,7 @@
     }
 
     /**
-     * IndexedDB helpers
+- IndexedDB helpers
      */
     function openDatabase() {
       return new Promise((resolve, reject) => {
@@ -352,7 +369,7 @@
     }
 
     /**
-     * Client-side image compression via Canvas
+- Client-side image compression via Canvas
      */
     function compressImage(file, maxDim = 1200, quality = 0.82) {
       return new Promise((resolve, reject) => {
@@ -396,7 +413,7 @@
     }
 
     /**
-     * Render all 3 boards side-by-side in a single row
+- Render all 3 boards side-by-side in a single row
      */
     function renderBoards() {
       const container = document.getElementById('boards-container');
@@ -454,7 +471,7 @@
     }
 
     /**
-     * Action Modal (Upload / Becoming Board)
+- Action Modal (Upload / Becoming Board)
      */
     function openActionModal(boardId, cellIndex) {
       activeTarget = { boardId, cellIndex, reopenBoard: false };
@@ -490,7 +507,7 @@
     });
 
     /**
-     * Upload Modal
+- Upload Modal
      */
     function openUploadModal(boardId, cellIndex, reopenBoard = false) {
       activeTarget = { boardId, cellIndex, reopenBoard };
@@ -564,7 +581,7 @@
     });
 
     /**
-     * Becoming Board (Disney-style Pure Horizontal Storyboard)
+- Becoming Board (Disney-style Pure Horizontal Storyboard)
      */
     function openBecomingBoard(boardId, cellIndex, scrollToEnd = false) {
       activeTarget = { boardId, cellIndex, reopenBoard: true };
@@ -622,7 +639,7 @@
     });
 
     /**
-     * Lightbox (Enlarged Photo + Formatted Upload Date + Single Short Text Paragraph Note)
+- Lightbox (Enlarged Photo + Formatted Upload Date + Single Short Text Paragraph Note)
      */
     function formatUploadDate(isoString) {
       if (!isoString) return '';
@@ -634,7 +651,15 @@
       return `${year}/${month}/${day}`;
     }
 
+    function resetLightboxDeleteState() {
+      document.getElementById('lightbox-delete-btn').classList.remove('hidden');
+      document.getElementById('lightbox-confirm-delete-btn').classList.add('hidden');
+    }
+
     function openLightbox(frame) {
+      activeLightboxFrameId = frame.id;
+      resetLightboxDeleteState();
+
       document.getElementById('lightbox-img').src = frame.dataUrl;
 
       const dateEl = document.getElementById('lightbox-date');
@@ -662,10 +687,29 @@
     }
 
     function closeLightbox() {
+      activeLightboxFrameId = null;
+      resetLightboxDeleteState();
       const modal = document.getElementById('lightbox-modal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
     }
+
+    document.getElementById('lightbox-delete-btn').addEventListener('click', () => {
+      document.getElementById('lightbox-delete-btn').classList.add('hidden');
+      document.getElementById('lightbox-confirm-delete-btn').classList.remove('hidden');
+    });
+
+    document.getElementById('lightbox-confirm-delete-btn').addEventListener('click', async () => {
+      if (!activeTarget || !activeLightboxFrameId) return;
+      const { boardId, cellIndex } = activeTarget;
+      const frames = state[boardId][cellIndex] || [];
+      state[boardId][cellIndex] = frames.filter((f) => f.id !== activeLightboxFrameId);
+
+      await saveState();
+      renderBoards();
+      closeLightbox();
+      openBecomingBoard(boardId, cellIndex);
+    });
 
     document.getElementById('lightbox-close-btn').addEventListener('click', closeLightbox);
     document.getElementById('lightbox-modal').addEventListener('click', (e) => {
@@ -673,7 +717,7 @@
     });
 
     /**
-     * Reset Confirmation
+- Reset Confirmation
      */
     document.getElementById('reset-btn').addEventListener('click', () => {
       const modal = document.getElementById('confirm-modal');
@@ -698,7 +742,7 @@
     });
 
     /**
-     * Escape key closes topmost modal
+- Escape key closes topmost modal
      */
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
